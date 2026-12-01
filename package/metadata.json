@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Id": "plasma-url-shelf",
+        "Name": "URL Shelf",
+        "Description": "Paste web addresses to create launchers with site icons",
+        "Icon": "internet-web-browser",
+        "Category": "Online Services",
+        "Version": "0.1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

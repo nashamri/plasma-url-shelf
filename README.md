@@ -1,0 +1,101 @@
+# URL Shelf
+
+A KDE Plasma 6 desktop widget that turns web addresses into launchers. Copy a URL
+in your browser, paste it onto the widget, and you get an icon that opens the site.
+It looks and behaves much like Plasma's Folder View.
+
+## Features
+
+- Paste or drag and drop web addresses, one or several at a time
+- Fetches each site's title and a high-resolution icon automatically
+- Opens links in a new browser window, or the normal way if you prefer
+- Drag to reorder
+- Custom icons from your icon theme or an image file
+- Rename, edit, copy and remove links, with undo
+- Adjustable title and icon size
+
+## Requirements
+
+- KDE Plasma 6 (developed and tested on 6.8)
+- The `plasma5support` and `kiconthemes` QML modules, and Qt's `QtQuick.LocalStorage`.
+  Some distributions package these separately.
+- `xdg-utils`, for opening links in a new window
+
+## Installation
+
+### NixOS (flake)
+
+Add the flake to your system flake's inputs:
+
+```nix
+inputs.plasma-url-shelf = {
+  url = "github:nashamri/plasma-url-shelf";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+```
+
+Add `plasma-url-shelf` to the arguments of `outputs`, include the module, and rebuild:
+
+```nix
+modules = [
+  plasma-url-shelf.nixosModules.default
+  # ...
+];
+```
+
+The flake also provides `packages.<system>.default` and `overlays.default`
+(`pkgs.plasma-url-shelf`) if you would rather add the package yourself.
+
+
+### Other distributions
+
+```bash
+git clone https://github.com/nashamri/plasma-url-shelf.git
+cd plasma-url-shelf
+./install.sh
+```
+
+To update, run `git pull && ./install.sh`, then reload Plasma.
+
+### Add it to the desktop
+
+Right-click the desktop, choose **Add or Manage Widgets**, and add **URL Shelf**.
+
+If the widget doesn't appear, or still behaves like an older version, reload Plasma:
+
+```bash
+systemctl --user restart plasma-plasmashell
+```
+
+## Usage
+
+| Action | How |
+|---|---|
+| Add a link | Click the widget and press <kbd>Ctrl</kbd>+<kbd>V</kbd>, right-click empty space > **Paste Web Address**, or drag a URL onto it |
+| Open | Click or double-click, following your system setting, or press <kbd>Enter</kbd> |
+| Reorder | Drag a link to its new place |
+| Copy the address | Right-click > **Copy Address**, or <kbd>Ctrl</kbd>+<kbd>C</kbd> |
+| Edit name or address | Right-click > **Edit**, or <kbd>F2</kbd> |
+| Set a custom icon | Right-click > **Change Icon**, then pick a theme icon or an image file (up to 2 MB) |
+| Restore the site's icon | Right-click > **Use Site Icon** |
+| Fetch icon and title again | Right-click > **Refresh Icon and Title** |
+| Remove | Right-click > **Remove**, or <kbd>Delete</kbd> |
+| Undo a removal | **Undo**, or <kbd>Ctrl</kbd>+<kbd>Z</kbd>, within 8 seconds |
+| Settings | Right-click empty space > **Widget Settings** |
+
+New-window opening works with Firefox, Chromium-based browsers and their common
+variants. Other browsers open links the normal way.
+
+## Privacy and storage
+
+- Titles and icons are requested directly from each site. No third-party favicon
+  service is used.
+- The link list is stored in the widget's Plasma configuration, and icons in a local
+  SQLite database. Removing the widget removes its list.
+
+## Limitations
+
+- Desktop only; there is no panel layout.
+- Sites that require a login or block automated requests may not provide an icon or
+  a useful title. A letter tile is shown instead, and you can set both yourself.
+
