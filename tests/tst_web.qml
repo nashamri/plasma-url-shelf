@@ -14,6 +14,21 @@ TestCase {
         compare(Web.parseUrls("kde.org\nnope\nhttps://kde.org\n").length, 1);
     }
 
+    function test_items() {
+        compare(Web.localPath("file:///home/a/My%20Project/"), "/home/a/My Project");
+        compare(Web.localPath(Qt.url("file:///tmp/50%25 off").toString()), "/tmp/50% off");
+        compare(Web.localPath(" ~/code "), "~/code");
+        compare(Web.localPath("/"), "/");
+        for (const bad of ["kde.org", "https://kde.org/a", "//cdn.org/x", "relative/path", "~user"])
+            compare(Web.localPath(bad), "", bad);
+        const items = Web.parseItems("/a b\nkde.org\nfile:///a%20b\nrubbish");
+        compare(items.paths.join("|"), "/a b");
+        compare(items.urls.join("|"), "https://kde.org");
+        verify(Web.isFolder("/x"));
+        verify(!Web.isFolder("https://x.org"));
+        compare(Web.folderName("/a/b c"), "b c");
+    }
+
     function test_resolve() {
         const base = "https://x.org/a/b/page.html?q=/z";
         compare(Web.resolve(base, "i.png"), "https://x.org/a/b/i.png");

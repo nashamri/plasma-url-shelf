@@ -1,5 +1,5 @@
 {
-  description = "URL Shelf: a Plasma 6 widget that turns web addresses into launchers";
+  description = "URL Shelf: a Plasma 6 widget with launchers for web addresses and project terminals";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 

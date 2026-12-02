@@ -24,7 +24,7 @@ PlasmoidItem {
 
     ListModel { id: links }
     SiteFetcher { id: fetcher }
-    BrowserLauncher { id: launcher }
+    Launcher { id: launcher }
     ImageReader { id: imageReader }
 
     function indexOfId(linkId) {
@@ -52,7 +52,8 @@ PlasmoidItem {
             }
             links.append({ linkId: item.id, url: item.url, title: item.title,
                            renamed: !!item.renamed, icon: icon, busy: false,
-                           customIcon: item.customIcon || "", customImage: customImage });
+                           customIcon: item.customIcon || "", customImage: customImage,
+                           command: item.command || "" });
         }
     }
 
@@ -107,41 +108,50 @@ PlasmoidItem {
         for (let i = 0; i < links.count; ++i) {
             const l = links.get(i);
             items.push({ id: l.linkId, url: l.url, title: l.title, renamed: l.renamed,
-                         customIcon: l.customIcon });
+                         customIcon: l.customIcon, command: l.command });
         }
         Plasmoid.configuration.items = JSON.stringify(items);
     }
 
     function addText(text) {
-        const urls = Web.parseUrls(text);
-        if (urls.length === 0) {
-            showNotice("No web address found to add");
+        const found = Web.parseItems(text);
+        if (found.urls.length === 0 && found.paths.length === 0) {
+            showNotice("No web address or folder found to add");
             return;
         }
-        for (const url of urls) {
-            let existing = -1;
-            for (let i = 0; i < links.count; ++i) {
-                if (links.get(i).url === url)
-                    existing = i;
-            }
-            if (existing !== -1) {
-                showNotice("That link is already here");
-                selectRequested(existing);
-                continue;
-            }
-            const linkId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-            links.append({ linkId: linkId, url: url, title: Web.displayHost(url),
-                           renamed: false, icon: "", busy: false,
-                           customIcon: "", customImage: "" });
-            save();
-            selectRequested(links.count - 1);
-            refresh(linkId);
+        for (const url of found.urls)
+            addItem(url, Web.displayHost(url));
+        for (const path of found.paths) {
+            launcher.checkFolder(path, folder => {
+                if (folder)
+                    addItem(folder, Web.folderName(folder));
+                else
+                    showNotice("Not a folder: " + path);
+            });
         }
+    }
+
+    // address is a web address or a folder path.
+    function addItem(address, title) {
+        for (let i = 0; i < links.count; ++i) {
+            if (links.get(i).url === address) {
+                showNotice("That is already here");
+                selectRequested(i);
+                return;
+            }
+        }
+        const linkId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        links.append({ linkId: linkId, url: address, title: title,
+                       renamed: false, icon: "", busy: false,
+                       customIcon: "", customImage: "", command: "" });
+        save();
+        selectRequested(links.count - 1);
+        refresh(linkId);
     }
 
     function refresh(linkId) {
         const start = indexOfId(linkId);
-        if (start === -1)
+        if (start === -1 || Web.isFolder(links.get(start).url))
             return;
         const url = links.get(start).url;
         links.setProperty(start, "busy", true);
@@ -171,10 +181,24 @@ PlasmoidItem {
         if (index < 0 || index >= links.count)
             return;
         const url = links.get(index).url;
-        if (Plasmoid.configuration.openInNewWindow)
+        if (Web.isFolder(url))
+            launcher.openTerminal(url, links.get(index).command, error => {
+                if (error)
+                    showNotice(error);
+            });
+        else if (Plasmoid.configuration.openInNewWindow)
             launcher.openInNewWindow(url);
         else
             Qt.openUrlExternally(url);
+    }
+
+    function openFolder(index) {
+        if (index < 0 || index >= links.count)
+            return;
+        const path = links.get(index).url;
+        launcher.openFolderWindow(path, () => {
+            Qt.openUrlExternally("file://" + path.split("/").map(encodeURIComponent).join("/"));
+        });
     }
 
     function remove(index) {
@@ -184,7 +208,7 @@ PlasmoidItem {
         const l = links.get(index);
         removed = { index: index, linkId: l.linkId, url: l.url, title: l.title,
                     renamed: l.renamed, icon: l.icon,
-                    customIcon: l.customIcon, customImage: l.customImage };
+                    customIcon: l.customIcon, customImage: l.customImage, command: l.command };
         links.remove(index);
         save();
         undoTimer.restart();
@@ -199,7 +223,8 @@ PlasmoidItem {
         links.insert(Math.min(r.index, links.count),
                      { linkId: r.linkId, url: r.url, title: r.title,
                        renamed: r.renamed, icon: r.icon, busy: false,
-                       customIcon: r.customIcon, customImage: r.customImage });
+                       customIcon: r.customIcon, customImage: r.customImage,
+                       command: r.command });
         save();
     }
 
@@ -215,33 +240,57 @@ PlasmoidItem {
         removed = null;
     }
 
-    function applyEdit(linkId, title, address) {
+    // done(valid) may be called later, because folders have to be checked.
+    function applyEdit(linkId, title, address, command, done) {
+        const i = indexOfId(linkId);
+        if (i === -1) {
+            done(true);
+            return;
+        }
+        if (Web.isFolder(links.get(i).url)) {
+            const path = Web.localPath(address);
+            if (path === "") {
+                done(false);
+                return;
+            }
+            launcher.checkFolder(path, folder => {
+                if (folder)
+                    storeEdit(linkId, title, folder, command.trim(), Web.folderName(folder));
+                done(folder !== "");
+            });
+            return;
+        }
+        const url = Web.normalizeUrl(address);
+        if (url !== "")
+            storeEdit(linkId, title, url, "", Web.displayHost(url));
+        done(url !== "");
+    }
+
+    function storeEdit(linkId, title, address, command, defaultTitle) {
         const i = indexOfId(linkId);
         if (i === -1)
-            return true;
-        const url = Web.normalizeUrl(address);
-        if (url === "")
-            return false;
+            return;
         const old = links.get(i);
-        const urlChanged = url !== old.url;
+        const addressChanged = address !== old.url;
         const name = title.trim();
         if (name === "") {
             links.setProperty(i, "renamed", false);
-            links.setProperty(i, "title", Web.displayHost(url));
+            links.setProperty(i, "title", defaultTitle);
         } else if (name !== old.title) {
             links.setProperty(i, "renamed", true);
             links.setProperty(i, "title", name);
+        } else if (addressChanged && !old.renamed) {
+            links.setProperty(i, "title", defaultTitle);
         }
-        const unnamed = name === "";
-        if (urlChanged) {
-            links.setProperty(i, "url", url);
+        links.setProperty(i, "command", command);
+        if (addressChanged) {
+            links.setProperty(i, "url", address);
             links.setProperty(i, "icon", "");
             IconStore.remove(linkId);
         }
         save();
-        if (urlChanged || unnamed)
+        if (addressChanged || name === "")
             refresh(linkId);
-        return true;
     }
 
     function showNotice(text) {
@@ -263,7 +312,7 @@ PlasmoidItem {
 
     Plasmoid.contextualActions: [
         PlasmaCore.Action {
-            text: "Paste Web Address"
+            text: "Paste Web Address or Folder"
             icon.name: "edit-paste"
             onTriggered: root.pasteRequested()
         }
@@ -300,7 +349,7 @@ PlasmoidItem {
             clipboard.selectAll();
             clipboard.copy();
             clipboard.clear();
-            root.showNotice("Address copied");
+            root.showNotice("Copied");
         }
 
         function edit(index) {
@@ -310,6 +359,8 @@ PlasmoidItem {
             root.editingId = l.linkId;
             titleField.text = l.title;
             urlField.text = l.url;
+            commandField.text = l.command;
+            editor.folder = Web.isFolder(l.url);
             urlField.invalid = false;
             titleField.forceActiveFocus();
             titleField.selectAll();
@@ -344,6 +395,7 @@ PlasmoidItem {
         function popupLinkMenu(index) {
             const l = links.get(index);
             linkMenu.index = index;
+            linkMenu.folder = Web.isFolder(l.url);
             linkMenu.hasCustomIcon = l.customIcon !== "" || l.customImage !== "";
             linkMenu.popup();
         }
@@ -561,8 +613,8 @@ PlasmoidItem {
             width: parent.width - Kirigami.Units.gridUnit * 2
             visible: links.count === 0 && root.editingId === ""
             iconName: parent.height >= Kirigami.Units.gridUnit * 15 ? "internet-web-browser" : ""
-            text: "No links yet"
-            explanation: "Copy a web address, click here and press Ctrl+V"
+            text: "Nothing here yet"
+            explanation: "Copy a web address or folder, click here and press Ctrl+V"
         }
 
         DropArea {
@@ -581,11 +633,19 @@ PlasmoidItem {
             width: parent.width - Kirigami.Units.gridUnit * 2
             visible: root.editingId !== ""
 
+            property bool folder: false
+
             function submit() {
-                if (root.applyEdit(root.editingId, titleField.text, urlField.text))
-                    view.closeEditor();
-                else
-                    urlField.invalid = true;
+                const linkId = root.editingId;
+                root.applyEdit(linkId, titleField.text, urlField.text, commandField.text, valid => {
+                    // The editor may have been closed while the folder was checked.
+                    if (root.editingId !== linkId)
+                        return;
+                    if (valid)
+                        view.closeEditor();
+                    else
+                        urlField.invalid = true;
+                });
             }
 
             id: editor
@@ -595,10 +655,11 @@ PlasmoidItem {
             PlasmaComponents.TextField {
                 id: titleField
                 Layout.fillWidth: true
-                placeholderText: "Leave empty to use the page title"
+                placeholderText: editor.folder ? "Leave empty to use the folder name"
+                                               : "Leave empty to use the page title"
                 onAccepted: editor.submit()
             }
-            PlasmaComponents.Label { text: "Address" }
+            PlasmaComponents.Label { text: editor.folder ? "Folder" : "Address" }
             PlasmaComponents.TextField {
                 id: urlField
                 property bool invalid: false
@@ -608,8 +669,19 @@ PlasmoidItem {
             }
             PlasmaComponents.Label {
                 visible: urlField.invalid
-                text: "Enter a valid web address"
+                text: editor.folder ? "Enter an existing folder" : "Enter a valid web address"
                 color: Kirigami.Theme.negativeTextColor
+            }
+            PlasmaComponents.Label {
+                visible: editor.folder
+                text: "Startup command (optional)"
+            }
+            PlasmaComponents.TextField {
+                id: commandField
+                Layout.fillWidth: true
+                visible: editor.folder
+                placeholderText: "For example: nix develop"
+                onAccepted: editor.submit()
             }
             RowLayout {
                 Layout.alignment: Qt.AlignRight
@@ -630,14 +702,22 @@ PlasmoidItem {
             id: linkMenu
             property int index: -1
             property bool hasCustomIcon: false
+            property bool folder: false
 
             PlasmaComponents.MenuItem {
-                text: "Open"
-                icon.name: "document-open"
+                text: linkMenu.folder ? "Open Terminal" : "Open"
+                icon.name: linkMenu.folder ? "utilities-terminal" : "document-open"
                 onClicked: root.open(linkMenu.index)
             }
             PlasmaComponents.MenuItem {
-                text: "Copy Address"
+                visible: linkMenu.folder
+                height: visible ? implicitHeight : 0
+                text: "Open in File Manager"
+                icon.name: "system-file-manager"
+                onClicked: root.openFolder(linkMenu.index)
+            }
+            PlasmaComponents.MenuItem {
+                text: linkMenu.folder ? "Copy Path" : "Copy Address"
                 icon.name: "edit-copy"
                 onClicked: view.copyAddress(linkMenu.index)
             }
@@ -652,12 +732,14 @@ PlasmoidItem {
                 onClicked: view.chooseIcon(linkMenu.index)
             }
             PlasmaComponents.MenuItem {
-                text: "Use Site Icon"
+                text: linkMenu.folder ? "Use Default Icon" : "Use Site Icon"
                 icon.name: "edit-reset"
                 enabled: linkMenu.hasCustomIcon
                 onClicked: root.resetIcon(links.get(linkMenu.index).linkId)
             }
             PlasmaComponents.MenuItem {
+                visible: !linkMenu.folder
+                height: visible ? implicitHeight : 0
                 text: "Refresh Icon and Title"
                 icon.name: "view-refresh"
                 onClicked: root.refresh(links.get(linkMenu.index).linkId)
@@ -673,7 +755,7 @@ PlasmoidItem {
             id: emptyMenu
 
             PlasmaComponents.MenuItem {
-                text: "Paste Web Address"
+                text: "Paste"
                 icon.name: "edit-paste"
                 onClicked: view.paste()
             }

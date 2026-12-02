@@ -2,6 +2,7 @@ import QtQuick
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents
 import org.kde.plasma.extras as PlasmaExtras
+import "../code/web.js" as Web
 
 Item {
     id: tile
@@ -14,6 +15,9 @@ Item {
     required property bool busy
     required property string customIcon
     required property string customImage
+    required property string command
+
+    readonly property bool folder: Web.isFolder(url)
 
     property int iconSize: 64
     property bool selected: false
@@ -69,14 +73,15 @@ Item {
             // An icon from the theme, chosen by the user.
             Kirigami.Icon {
                 anchors.fill: parent
-                visible: tile.customIcon !== ""
-                source: tile.customIcon
+                visible: tile.customIcon !== "" || (tile.folder && tile.customImage === "")
+                source: tile.customIcon || "folder-script"
             }
 
             // Letter tile, used when there is no icon.
             Rectangle {
                 anchors.fill: parent
                 visible: !tile.customIcon && image.status !== Image.Ready
+                         && (!tile.folder || tile.customImage !== "")
                 radius: width / 5
                 color: {
                     let hash = 0;
@@ -162,7 +167,8 @@ Item {
     }
 
     PlasmaComponents.ToolTip {
-        text: tile.url.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        text: (tile.command ? tile.url + "\n$ " + tile.command : tile.url)
+              .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>")
         visible: mouse.containsMouse && !mouse.pressed && !tile.dragging
         delay: 800
     }

@@ -303,3 +303,43 @@ function dataUri(bytes) {
         bytes = largestIcoFrame(bytes);
     return "data:" + type + ";base64," + base64(bytes);
 }
+
+// Folders are stored as paths, which is how they are told apart from web addresses.
+function isFolder(address) {
+    return /^(\/|~(\/|$))/.test(address);
+}
+
+// Returns the path if the text is a folder-like path or file: URL, otherwise "".
+// Whether it exists, and is a folder, has to be checked separately.
+function localPath(text) {
+    var s = String(text).replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
+    var m = s.match(/^file:(?:\/\/(?:localhost)?)?(\/.*)$/i);
+    if (m) {
+        try {
+            s = decodeURIComponent(m[1]);
+        } catch (e) {
+            s = m[1];
+        }
+    }
+    if (!isFolder(s) || /[\x00-\x1f]/.test(s) || s.indexOf("//") === 0)
+        return "";
+    return s.length > 1 ? s.replace(/\/+$/, "") || "/" : s;
+}
+
+function folderName(path) {
+    return path === "/" ? "/" : path.slice(path.lastIndexOf("/") + 1);
+}
+
+// Splits pasted or dropped text into web addresses and local paths.
+function parseItems(text) {
+    var urls = [], paths = [];
+    String(text).split(/[\r\n]+/).forEach(function (line) {
+        var path = localPath(line);
+        var url = path === "" ? normalizeUrl(line) : "";
+        if (path !== "" && paths.indexOf(path) === -1)
+            paths.push(path);
+        else if (url !== "" && urls.indexOf(url) === -1)
+            urls.push(url);
+    });
+    return { urls: urls, paths: paths };
+}

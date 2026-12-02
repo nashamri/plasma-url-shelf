@@ -5,7 +5,7 @@
     <kcfgfile name=""/>
     <group name="General">
         <entry name="items" type="String"><default>[]</default></entry>
-        <entry name="title" type="String"><default>Web Links</default></entry>
+        <entry name="title" type="String"><default>Shortcuts</default></entry>
         <entry name="iconSize" type="Int"><default>64</default></entry>
         <entry name="openInNewWindow" type="Bool"><default>true</default></entry>
     </group>

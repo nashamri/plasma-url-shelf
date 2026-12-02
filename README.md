@@ -1,13 +1,15 @@
 # URL Shelf
 
-A KDE Plasma 6 desktop widget that turns web addresses into launchers. Copy a URL
-in your browser, paste it onto the widget, and you get an icon that opens the site.
+A KDE Plasma 6 desktop widget with launchers for web addresses and project folders.
+Copy a URL or a folder, paste it onto the widget, and you get an icon that opens the
+site, or a terminal in that folder.
 It looks and behaves much like Plasma's Folder View.
 
 ## Features
 
 - Paste or drag and drop web addresses, one or several at a time
 - Fetches each site's title and a high-resolution icon automatically
+- Folder launchers that open Konsole there, with an optional startup command
 - Opens links in a new browser window, or the normal way if you prefer
 - Drag to reorder
 - Custom icons from your icon theme or an image file
@@ -20,6 +22,7 @@ It looks and behaves much like Plasma's Folder View.
 - The `plasma5support` and `kiconthemes` QML modules, and Qt's `QtQuick.LocalStorage`.
   Some distributions package these separately.
 - `xdg-utils`, for opening links in a new window
+- Konsole, for folder launchers
 
 ## Installation
 
@@ -72,6 +75,9 @@ systemctl --user restart plasma-plasmashell
 | Action | How |
 |---|---|
 | Add a link | Click the widget and press <kbd>Ctrl</kbd>+<kbd>V</kbd>, right-click empty space > **Paste Web Address**, or drag a URL onto it |
+| Add a folder | Drag it from your file manager, or copy it (or its path) and paste |
+| Open a terminal in a folder | Open its icon. Right-click for **Open in File Manager** (a new window if you use Dolphin) |
+| Set a startup command | Right-click a folder > **Edit** |
 | Open | Click or double-click, following your system setting, or press <kbd>Enter</kbd> |
 | Reorder | Drag a link to its new place |
 | Copy the address | Right-click > **Copy Address**, or <kbd>Ctrl</kbd>+<kbd>C</kbd> |
@@ -85,6 +91,14 @@ systemctl --user restart plasma-plasmashell
 
 New-window opening works with Firefox, Chromium-based browsers and their common
 variants. Other browsers open links the normal way.
+
+### Startup commands
+
+A folder can have a command such as `nix develop` or `npm run dev`. It runs in your
+interactive shell when the terminal opens, and you are left in a shell afterwards.
+That final shell is a new one, so changes the command makes to the shell itself, such
+as `cd` or `source .venv/bin/activate`, do not carry over. Commands can only be set
+in the editor; pasting or dropping never sets one.
 
 ## Privacy and storage
 
