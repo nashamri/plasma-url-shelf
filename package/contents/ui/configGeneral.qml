@@ -9,6 +9,7 @@ KCM.SimpleKCM {
     property alias cfg_title: titleField.text
     property int cfg_iconSize
     property alias cfg_openInNewWindow: newWindowBox.checked
+    property alias cfg_singleClick: singleClickBox.checked
 
     Kirigami.FormLayout {
         QQC2.TextField {
@@ -30,6 +31,14 @@ KCM.SimpleKCM {
             ]
             onActivated: page.cfg_iconSize = currentValue
             Component.onCompleted: currentIndex = indexOfValue(page.cfg_iconSize)
+        }
+
+        QQC2.CheckBox {
+            id: singleClickBox
+            Kirigami.FormData.label: "Opening:"
+            // With the system set to single-click, there is nothing to change.
+            enabled: !Qt.styleHints.singleClickActivation
+            text: "Open items with a single click"
         }
 
         QQC2.CheckBox {

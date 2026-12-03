@@ -20,6 +20,9 @@ Item {
     readonly property bool folder: Web.isFolder(url)
 
     property int iconSize: 64
+    property bool singleClick: false
+    // On if either this widget or the system asks for it.
+    readonly property bool opensOnClick: singleClick || Qt.styleHints.singleClickActivation
     property bool selected: false
 
     signal activated()
@@ -157,11 +160,11 @@ Item {
                 return;
             if (event.button === Qt.RightButton)
                 tile.menuRequested();
-            else if (Qt.styleHints.singleClickActivation)
+            else if (tile.opensOnClick)
                 tile.activated();
         }
         onDoubleClicked: event => {
-            if (!wasDragged && event.button === Qt.LeftButton && !Qt.styleHints.singleClickActivation)
+            if (!wasDragged && event.button === Qt.LeftButton && !tile.opensOnClick)
                 tile.activated();
         }
     }

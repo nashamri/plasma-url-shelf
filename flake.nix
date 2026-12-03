@@ -29,6 +29,27 @@
           environment.systemPackages = [ (pkgs.callPackage ./package.nix { }) ];
         };
 
+      # "nix run .#preview" shows the widget from the working tree in a window,
+      # without installing it.
+      apps = forAllSystems (pkgs: {
+        preview = {
+          type = "app";
+          meta.description = "Preview the widget with plasmoidviewer";
+          program = pkgs.lib.getExe (
+            pkgs.writeShellApplication {
+              name = "preview-url-shelf";
+              text = ''
+                if [ ! -f package/metadata.json ]; then
+                  echo "Run this from the top of the repository." >&2
+                  exit 1
+                fi
+                exec ${pkgs.kdePackages.plasma-sdk}/bin/plasmoidviewer -a ./package "$@"
+              '';
+            }
+          );
+        };
+      });
+
       checks = forAllSystems (pkgs: {
         package = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
 

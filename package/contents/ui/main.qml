@@ -542,6 +542,7 @@ PlasmoidItem {
                         width: grid.cellWidth
                         height: grid.cellHeight
                         iconSize: grid.iconSize
+                        singleClick: Plasmoid.configuration.singleClick
                         selected: GridView.isCurrentItem && grid.activeFocus
                         onPressedOn: {
                             grid.forceActiveFocus();

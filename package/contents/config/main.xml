@@ -8,5 +8,6 @@
         <entry name="title" type="String"><default>Shortcuts</default></entry>
         <entry name="iconSize" type="Int"><default>64</default></entry>
         <entry name="openInNewWindow" type="Bool"><default>true</default></entry>
+        <entry name="singleClick" type="Bool"><default>true</default></entry>
     </group>
 </kcfg>

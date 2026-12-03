@@ -78,7 +78,7 @@ systemctl --user restart plasma-plasmashell
 | Add a folder | Drag it from your file manager, or copy it (or its path) and paste |
 | Open a terminal in a folder | Open its icon. Right-click for **Open in File Manager** (a new window if you use Dolphin) |
 | Set a startup command | Right-click a folder > **Edit** |
-| Open | Click or double-click, following your system setting, or press <kbd>Enter</kbd> |
+| Open | Single click, or press <kbd>Enter</kbd>. Turn off **Open items with a single click** in **Widget Settings** to follow your system setting instead |
 | Reorder | Drag a link to its new place |
 | Copy the address | Right-click > **Copy Address**, or <kbd>Ctrl</kbd>+<kbd>C</kbd> |
 | Edit name or address | Right-click > **Edit**, or <kbd>F2</kbd> |
@@ -113,3 +113,20 @@ in the editor; pasting or dropping never sets one.
 - Sites that require a login or block automated requests may not provide an icon or
   a useful title. A letter tile is shown instead, and you can set both yourself.
 
+
+## Development
+
+Preview your changes in a window, without installing the widget or restarting Plasma:
+
+```bash
+nix run .#preview
+```
+
+Run it from the top of the repository, and run it again after editing. The preview
+keeps its own list of items, separate from the widget on your desktop.
+
+The same thing without the flake command:
+
+```bash
+nix shell --inputs-from . nixpkgs#kdePackages.plasma-sdk -c plasmoidviewer -a ./package
+```
