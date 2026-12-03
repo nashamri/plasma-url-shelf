@@ -16,8 +16,13 @@ Item {
     required property string customIcon
     required property string customImage
     required property string command
+    required property bool isFile
+    required property string mime
 
-    readonly property bool folder: Web.isFolder(url)
+    // Files and folders show an icon from the theme unless the user chose one.
+    readonly property bool path: Web.isPath(url)
+    readonly property string themeIcon: customIcon || (!path || customImage !== "" ? ""
+        : !isFile ? "folder-script" : mime ? mime.replace("/", "-") : "unknown")
 
     property int iconSize: 64
     property bool singleClick: false
@@ -65,7 +70,7 @@ Item {
             Image {
                 id: image
                 anchors.fill: parent
-                source: tile.customIcon ? "" : tile.customImage || tile.icon
+                source: tile.themeIcon ? "" : tile.customImage || tile.icon
                 sourceSize.width: tile.iconSize * Screen.devicePixelRatio
                 sourceSize.height: tile.iconSize * Screen.devicePixelRatio
                 fillMode: Image.PreserveAspectFit
@@ -73,18 +78,18 @@ Item {
                 mipmap: true
             }
 
-            // An icon from the theme, chosen by the user.
+            // An icon from the theme.
             Kirigami.Icon {
                 anchors.fill: parent
-                visible: tile.customIcon !== "" || (tile.folder && tile.customImage === "")
-                source: tile.customIcon || "folder-script"
+                visible: tile.themeIcon !== ""
+                source: tile.themeIcon
+                fallback: "unknown"
             }
 
             // Letter tile, used when there is no icon.
             Rectangle {
                 anchors.fill: parent
-                visible: !tile.customIcon && image.status !== Image.Ready
-                         && (!tile.folder || tile.customImage !== "")
+                visible: !tile.themeIcon && image.status !== Image.Ready
                 radius: width / 5
                 color: {
                     let hash = 0;

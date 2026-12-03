@@ -1,5 +1,5 @@
 {
-  description = "URL Shelf: a Plasma 6 widget with launchers for web addresses and project terminals";
+  description = "URL Shelf: a Plasma 6 widget with launchers for web addresses, files and project folders";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -65,7 +65,7 @@
               export HOME=$TMPDIR
               cp -r ${./package} package
               cp -r ${./tests} tests
-              qmltestrunner -input tests/tst_web.qml
+              qmltestrunner -input tests
               touch $out
             '';
       });

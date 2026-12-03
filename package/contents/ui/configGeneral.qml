@@ -10,6 +10,7 @@ KCM.SimpleKCM {
     property int cfg_iconSize
     property alias cfg_openInNewWindow: newWindowBox.checked
     property alias cfg_singleClick: singleClickBox.checked
+    property alias cfg_groupByType: groupBox.checked
 
     Kirigami.FormLayout {
         QQC2.TextField {
@@ -31,6 +32,12 @@ KCM.SimpleKCM {
             ]
             onActivated: page.cfg_iconSize = currentValue
             Component.onCompleted: currentIndex = indexOfValue(page.cfg_iconSize)
+        }
+
+        QQC2.CheckBox {
+            id: groupBox
+            Kirigami.FormData.label: "Grouping:"
+            text: "Group by type (files and folders, web links)"
         }
 
         QQC2.CheckBox {

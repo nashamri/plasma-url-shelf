@@ -24,9 +24,9 @@ TestCase {
         const items = Web.parseItems("/a b\nkde.org\nfile:///a%20b\nrubbish");
         compare(items.paths.join("|"), "/a b");
         compare(items.urls.join("|"), "https://kde.org");
-        verify(Web.isFolder("/x"));
-        verify(!Web.isFolder("https://x.org"));
-        compare(Web.folderName("/a/b c"), "b c");
+        verify(Web.isPath("/x"));
+        verify(!Web.isPath("https://x.org"));
+        compare(Web.baseName("/a/b c"), "b c");
     }
 
     function test_resolve() {

@@ -1,7 +1,7 @@
 import QtQuick
 import org.kde.plasma.plasma5support as P5Support
 
-// Everything that needs a shell: new browser windows, terminals and folder checks.
+// Everything that needs a shell: new browser windows, terminals and path checks.
 P5Support.DataSource {
     id: launcher
 
@@ -50,10 +50,20 @@ P5Support.DataSource {
         });
     }
 
-    // done(path) with "~" expanded, or "" if it isn't an existing folder.
-    function checkFolder(path, done) {
+    // done(info) with { path, isFile, mime }, where "~" is expanded in the path,
+    // or with null if there is no such file or folder.
+    function checkPath(path, done) {
         run("p=" + quote(path) + "; case $p in '~'|'~/'*) p=$HOME${p#?};; esac; "
-            + "[ -d \"$p\" ] && printf %s \"$p\"", (code, output) => done(code === 0 ? output : ""));
+            + "if [ -d \"$p\" ]; then printf 'folder\\n\\n%s' \"$p\"; "
+            + "elif [ -f \"$p\" ]; then printf 'file\\n%s\\n%s' "
+            + "\"$(xdg-mime query filetype \"$p\" 2>/dev/null | head -n 1)\" \"$p\"; "
+            + "else exit 1; fi",
+            (code, output) => {
+                const lines = output.split("\n");
+                done(code === 0 && lines.length === 3
+                     ? { isFile: lines[0] === "file", mime: lines[1].split(";")[0], path: lines[2] }
+                     : null);
+            });
     }
 
     onNewData: (command, data) => {

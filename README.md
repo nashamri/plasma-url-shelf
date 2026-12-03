@@ -1,17 +1,19 @@
 # URL Shelf
 
-A KDE Plasma 6 desktop widget with launchers for web addresses and project folders.
-Copy a URL or a folder, paste it onto the widget, and you get an icon that opens the
-site, or a terminal in that folder.
+A KDE Plasma 6 desktop widget with launchers for web addresses, files and project
+folders. Copy a URL, file or folder, paste it onto the widget, and you get an icon
+that opens the site or file, or a terminal in that folder.
 It looks and behaves much like Plasma's Folder View.
 
 ## Features
 
 - Paste or drag and drop web addresses, one or several at a time
 - Fetches each site's title and a high-resolution icon automatically
+- File launchers that open with the default application
 - Folder launchers that open Konsole there, with an optional startup command
 - Opens links in a new browser window, or the normal way if you prefer
 - Drag to reorder
+- Optional grouping by type, with files and folders apart from web links
 - Custom icons from your icon theme or an image file
 - Rename, edit, copy and remove links, with undo
 - Adjustable title and icon size
@@ -75,10 +77,12 @@ systemctl --user restart plasma-plasmashell
 | Action | How |
 |---|---|
 | Add a link | Click the widget and press <kbd>Ctrl</kbd>+<kbd>V</kbd>, right-click empty space > **Paste Web Address**, or drag a URL onto it |
+| Add a file | Drag it from your file manager, or copy it (or its path) and paste. It opens with its default application. Right-click for **Open Containing Folder** |
 | Add a folder | Drag it from your file manager, or copy it (or its path) and paste |
 | Open a terminal in a folder | Open its icon. Right-click for **Open in File Manager** (a new window if you use Dolphin) |
 | Set a startup command | Right-click a folder > **Edit** |
 | Open | Single click, or press <kbd>Enter</kbd>. Turn off **Open items with a single click** in **Widget Settings** to follow your system setting instead |
+| Group by type | Right-click empty space > **Group by Type**. Dragging then reorders within a group |
 | Reorder | Drag a link to its new place |
 | Copy the address | Right-click > **Copy Address**, or <kbd>Ctrl</kbd>+<kbd>C</kbd> |
 | Edit name or address | Right-click > **Edit**, or <kbd>F2</kbd> |
@@ -104,6 +108,7 @@ in the editor; pasting or dropping never sets one.
 
 - Titles and icons are requested directly from each site. No third-party favicon
   service is used.
+- Files and folders are linked, not copied. If you move or rename one, edit its path.
 - The link list is stored in the widget's Plasma configuration, and icons in a local
   SQLite database. Removing the widget removes its list.
 

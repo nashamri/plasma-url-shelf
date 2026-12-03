@@ -304,13 +304,13 @@ function dataUri(bytes) {
     return "data:" + type + ";base64," + base64(bytes);
 }
 
-// Folders are stored as paths, which is how they are told apart from web addresses.
-function isFolder(address) {
+// Files and folders are stored as paths, which tells them apart from web addresses.
+function isPath(address) {
     return /^(\/|~(\/|$))/.test(address);
 }
 
-// Returns the path if the text is a folder-like path or file: URL, otherwise "".
-// Whether it exists, and is a folder, has to be checked separately.
+// Returns the path if the text is an absolute or "~" path or a file: URL, otherwise "".
+// Whether it exists, and what it is, has to be checked separately.
 function localPath(text) {
     var s = String(text).replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
     var m = s.match(/^file:(?:\/\/(?:localhost)?)?(\/.*)$/i);
@@ -321,12 +321,12 @@ function localPath(text) {
             s = m[1];
         }
     }
-    if (!isFolder(s) || /[\x00-\x1f]/.test(s) || s.indexOf("//") === 0)
+    if (!isPath(s) || /[\x00-\x1f]/.test(s) || s.indexOf("//") === 0)
         return "";
     return s.length > 1 ? s.replace(/\/+$/, "") || "/" : s;
 }
 
-function folderName(path) {
+function baseName(path) {
     return path === "/" ? "/" : path.slice(path.lastIndexOf("/") + 1);
 }
 

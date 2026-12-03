@@ -3,10 +3,10 @@
     "KPlugin": {
         "Id": "plasma-url-shelf",
         "Name": "URL Shelf",
-        "Description": "Launchers for web addresses and for terminals in project folders",
+        "Description": "Launchers for web addresses, files and project folders",
         "Icon": "internet-web-browser",
         "Category": "Online Services",
-        "Version": "0.2.0"
+        "Version": "0.4.0"
     },
     "X-Plasma-API-Minimum-Version": "6.0"
 }

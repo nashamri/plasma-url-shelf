@@ -53,7 +53,8 @@ PlasmoidItem {
             links.append({ linkId: item.id, url: item.url, title: item.title,
                            renamed: !!item.renamed, icon: icon, busy: false,
                            customIcon: item.customIcon || "", customImage: customImage,
-                           command: item.command || "" });
+                           command: item.command || "",
+                           isFile: !!item.isFile, mime: item.mime || "" });
         }
     }
 
@@ -108,7 +109,8 @@ PlasmoidItem {
         for (let i = 0; i < links.count; ++i) {
             const l = links.get(i);
             items.push({ id: l.linkId, url: l.url, title: l.title, renamed: l.renamed,
-                         customIcon: l.customIcon, command: l.command });
+                         customIcon: l.customIcon, command: l.command,
+                         isFile: l.isFile, mime: l.mime });
         }
         Plasmoid.configuration.items = JSON.stringify(items);
     }
@@ -116,23 +118,23 @@ PlasmoidItem {
     function addText(text) {
         const found = Web.parseItems(text);
         if (found.urls.length === 0 && found.paths.length === 0) {
-            showNotice("No web address or folder found to add");
+            showNotice("No web address, file or folder found to add");
             return;
         }
         for (const url of found.urls)
             addItem(url, Web.displayHost(url));
         for (const path of found.paths) {
-            launcher.checkFolder(path, folder => {
-                if (folder)
-                    addItem(folder, Web.folderName(folder));
+            launcher.checkPath(path, info => {
+                if (info)
+                    addItem(info.path, Web.baseName(info.path), info);
                 else
-                    showNotice("Not a folder: " + path);
+                    showNotice("No such file or folder: " + path);
             });
         }
     }
 
-    // address is a web address or a folder path.
-    function addItem(address, title) {
+    // address is a web address or a path; info describes a path (see checkPath).
+    function addItem(address, title, info) {
         for (let i = 0; i < links.count; ++i) {
             if (links.get(i).url === address) {
                 showNotice("That is already here");
@@ -143,7 +145,8 @@ PlasmoidItem {
         const linkId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
         links.append({ linkId: linkId, url: address, title: title,
                        renamed: false, icon: "", busy: false,
-                       customIcon: "", customImage: "", command: "" });
+                       customIcon: "", customImage: "", command: "",
+                       isFile: !!info && info.isFile, mime: info ? info.mime : "" });
         save();
         selectRequested(links.count - 1);
         refresh(linkId);
@@ -151,7 +154,7 @@ PlasmoidItem {
 
     function refresh(linkId) {
         const start = indexOfId(linkId);
-        if (start === -1 || Web.isFolder(links.get(start).url))
+        if (start === -1 || Web.isPath(links.get(start).url))
             return;
         const url = links.get(start).url;
         links.setProperty(start, "busy", true);
@@ -181,7 +184,9 @@ PlasmoidItem {
         if (index < 0 || index >= links.count)
             return;
         const url = links.get(index).url;
-        if (Web.isFolder(url))
+        if (links.get(index).isFile)
+            Qt.openUrlExternally(fileUrl(url));
+        else if (Web.isPath(url))
             launcher.openTerminal(url, links.get(index).command, error => {
                 if (error)
                     showNotice(error);
@@ -192,12 +197,18 @@ PlasmoidItem {
             Qt.openUrlExternally(url);
     }
 
-    function openFolder(index) {
+    function fileUrl(path) {
+        return "file://" + path.split("/").map(encodeURIComponent).join("/");
+    }
+
+    // Opens a folder, or the folder containing a file with the file selected.
+    function openInFileManager(index) {
         if (index < 0 || index >= links.count)
             return;
         const path = links.get(index).url;
         launcher.openFolderWindow(path, () => {
-            Qt.openUrlExternally("file://" + path.split("/").map(encodeURIComponent).join("/"));
+            const folder = links.get(index).isFile ? path.slice(0, path.lastIndexOf("/")) || "/" : path;
+            Qt.openUrlExternally(fileUrl(folder));
         });
     }
 
@@ -208,7 +219,8 @@ PlasmoidItem {
         const l = links.get(index);
         removed = { index: index, linkId: l.linkId, url: l.url, title: l.title,
                     renamed: l.renamed, icon: l.icon,
-                    customIcon: l.customIcon, customImage: l.customImage, command: l.command };
+                    customIcon: l.customIcon, customImage: l.customImage, command: l.command,
+                    isFile: l.isFile, mime: l.mime };
         links.remove(index);
         save();
         undoTimer.restart();
@@ -224,7 +236,7 @@ PlasmoidItem {
                      { linkId: r.linkId, url: r.url, title: r.title,
                        renamed: r.renamed, icon: r.icon, busy: false,
                        customIcon: r.customIcon, customImage: r.customImage,
-                       command: r.command });
+                       command: r.command, isFile: r.isFile, mime: r.mime });
         save();
     }
 
@@ -240,23 +252,30 @@ PlasmoidItem {
         removed = null;
     }
 
-    // done(valid) may be called later, because folders have to be checked.
+    // done(valid) may be called later, because paths have to be checked.
     function applyEdit(linkId, title, address, command, done) {
         const i = indexOfId(linkId);
         if (i === -1) {
             done(true);
             return;
         }
-        if (Web.isFolder(links.get(i).url)) {
+        if (Web.isPath(links.get(i).url)) {
             const path = Web.localPath(address);
             if (path === "") {
                 done(false);
                 return;
             }
-            launcher.checkFolder(path, folder => {
-                if (folder)
-                    storeEdit(linkId, title, folder, command.trim(), Web.folderName(folder));
-                done(folder !== "");
+            // A file stays a file and a folder stays a folder.
+            const wantFile = links.get(i).isFile;
+            launcher.checkPath(path, info => {
+                const valid = info !== null && info.isFile === wantFile;
+                const j = indexOfId(linkId);
+                if (valid && j !== -1) {
+                    links.setProperty(j, "mime", info.mime);
+                    storeEdit(linkId, title, info.path, wantFile ? "" : command.trim(),
+                              Web.baseName(info.path));
+                }
+                done(valid);
             });
             return;
         }
@@ -312,7 +331,7 @@ PlasmoidItem {
 
     Plasmoid.contextualActions: [
         PlasmaCore.Action {
-            text: "Paste Web Address or Folder"
+            text: "Paste Web Address, File or Folder"
             icon.name: "edit-paste"
             onTriggered: root.pasteRequested()
         }
@@ -360,7 +379,8 @@ PlasmoidItem {
             titleField.text = l.title;
             urlField.text = l.url;
             commandField.text = l.command;
-            editor.folder = Web.isFolder(l.url);
+            editor.file = l.isFile;
+            editor.folder = Web.isPath(l.url) && !l.isFile;
             urlField.invalid = false;
             titleField.forceActiveFocus();
             titleField.selectAll();
@@ -395,7 +415,8 @@ PlasmoidItem {
         function popupLinkMenu(index) {
             const l = links.get(index);
             linkMenu.index = index;
-            linkMenu.folder = Web.isFolder(l.url);
+            linkMenu.file = l.isFile;
+            linkMenu.folder = Web.isPath(l.url) && !l.isFile;
             linkMenu.hasCustomIcon = l.customIcon !== "" || l.customImage !== "";
             linkMenu.popup();
         }
@@ -405,7 +426,7 @@ PlasmoidItem {
             function onPasteRequested() { view.paste(); }
             function onSelectRequested(index) {
                 grid.currentIndex = index;
-                grid.positionViewAtIndex(index, GridView.Contain);
+                grid.positionViewAtIndex(index);
             }
         }
 
@@ -442,128 +463,22 @@ PlasmoidItem {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
-                GridView {
+                ShortcutGrid {
                     id: grid
 
-                    readonly property int iconSize: Plasmoid.configuration.iconSize
-                    readonly property int minCellWidth: Math.max(iconSize + Kirigami.Units.gridUnit * 2,
-                                                                 Kirigami.Units.gridUnit * 5)
-
                     focus: true
-                    clip: true
                     model: links
-                    currentIndex: -1
-                    keyNavigationEnabled: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    // Stretch cells to fill the width. Room for the scrollbar is always reserved,
-                    // so that showing it can't change the layout and cause a binding loop.
-                    readonly property real usableWidth: Math.max(0, scroll.width - Kirigami.Units.gridUnit)
-                    cellWidth: Math.floor(usableWidth / Math.max(1, Math.floor(usableWidth / minCellWidth)))
-                    cellHeight: iconSize + Kirigami.Units.gridUnit * 2
-                                + Kirigami.Units.largeSpacing + Kirigami.Units.smallSpacing * 2
+                    iconSize: Plasmoid.configuration.iconSize
+                    singleClick: Plasmoid.configuration.singleClick
+                    grouped: Plasmoid.configuration.groupByType
+                    // Room for the scrollbar is always reserved, so that showing it can't
+                    // change the layout and cause a binding loop.
+                    layoutWidth: Math.max(0, scroll.width - Kirigami.Units.gridUnit)
 
-                    // Reordering by drag. The pointer is kept in viewport coordinates, so
-                    // that the dragged tile stays under it while the view scrolls.
-                    property string dragId: ""
-                    property point dragPointer
-                    property point dragGrip
-                    property bool dragMoved: false
-
-                    function dragTo(pointer) {
-                        dragPointer = pointer;
-                        reorder();
-                    }
-
-                    function reorder() {
-                        const from = root.indexOfId(dragId);
-                        if (from === -1)
-                            return;
-                        const x = Math.max(0, Math.min(dragPointer.x, cellWidth * columns - 1));
-                        const y = Math.max(0, Math.min(dragPointer.y, height - 1)) + contentY;
-                        const to = Math.min(links.count - 1,
-                                            Math.floor(y / cellHeight) * columns + Math.floor(x / cellWidth));
-                        if (to >= 0 && to !== from) {
-                            links.move(from, to, 1);
-                            currentIndex = to;
-                            dragMoved = true;
-                        }
-                    }
-
-                    function endDrag() {
-                        if (dragId === "")
-                            return;
-                        dragId = "";
-                        if (dragMoved)
-                            root.save();
-                        dragMoved = false;
-                    }
-
-                    readonly property int columns: Math.max(1, Math.floor(width / Math.max(1, cellWidth)))
-
-                    moveDisplaced: Transition {
-                        NumberAnimation { properties: "x,y"; duration: Kirigami.Units.shortDuration }
-                    }
-
-                    // Scroll while dragging near the top or bottom edge.
-                    Timer {
-                        interval: 16
-                        repeat: true
-                        running: grid.dragId !== "" && grid.contentHeight > grid.height
-                        onTriggered: {
-                            const edge = Kirigami.Units.gridUnit * 2;
-                            const step = grid.dragPointer.y < edge ? -8
-                                       : grid.dragPointer.y > grid.height - edge ? 8 : 0;
-                            const max = grid.originY + grid.contentHeight - grid.height;
-                            const next = Math.max(grid.originY, Math.min(max, grid.contentY + step));
-                            if (next !== grid.contentY) {
-                                grid.contentY = next;
-                                grid.reorder();
-                            }
-                        }
-                    }
-
-                    // Leave clicks on empty space to the area behind.
-                    interactive: contentHeight > height
-
-                    delegate: Tile {
-                        id: link
-                        dragging: grid.dragId === linkId
-                        dragOffset: dragging
-                                    ? Qt.point(grid.dragPointer.x + grid.contentX - grid.dragGrip.x - x,
-                                               grid.dragPointer.y + grid.contentY - grid.dragGrip.y - y)
-                                    : Qt.point(0, 0)
-                        onDragStarted: (grip, pointer) => {
-                            grid.dragGrip = grip;
-                            grid.dragPointer = link.mapToItem(grid, pointer.x, pointer.y);
-                            grid.dragId = linkId;
-                        }
-                        onDragged: pointer => grid.dragTo(link.mapToItem(grid, pointer.x, pointer.y))
-                        onDragFinished: grid.endDrag()
-                        width: grid.cellWidth
-                        height: grid.cellHeight
-                        iconSize: grid.iconSize
-                        singleClick: Plasmoid.configuration.singleClick
-                        selected: GridView.isCurrentItem && grid.activeFocus
-                        onPressedOn: {
-                            grid.forceActiveFocus();
-                            grid.currentIndex = index;
-                        }
-                        onActivated: root.open(index)
-                        onMenuRequested: view.popupLinkMenu(index)
-                    }
-
-                    TapHandler {
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        onTapped: (point, button) => {
-                            if (grid.indexAt(point.position.x + grid.contentX,
-                                             point.position.y + grid.contentY) !== -1)
-                                return;
-                            grid.forceActiveFocus();
-                            grid.currentIndex = -1;
-                            if (button === Qt.RightButton)
-                                emptyMenu.popup();
-                        }
-                    }
+                    onActivated: index => root.open(index)
+                    onMenuRequested: index => view.popupLinkMenu(index)
+                    onEmptyMenuRequested: emptyMenu.popup()
+                    onReordered: root.save()
 
                     Keys.onPressed: event => {
                         if (event.matches(StandardKey.Paste)) {
@@ -572,6 +487,14 @@ PlasmoidItem {
                             view.copyAddress(currentIndex);
                         } else if (event.matches(StandardKey.Undo)) {
                             root.undoRemove();
+                        } else if (event.key === Qt.Key_Left) {
+                            moveCurrent(-1, 0);
+                        } else if (event.key === Qt.Key_Right) {
+                            moveCurrent(1, 0);
+                        } else if (event.key === Qt.Key_Up) {
+                            moveCurrent(0, -1);
+                        } else if (event.key === Qt.Key_Down) {
+                            moveCurrent(0, 1);
                         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                             root.open(currentIndex);
                         } else if (event.key === Qt.Key_Delete) {
@@ -615,7 +538,7 @@ PlasmoidItem {
             visible: links.count === 0 && root.editingId === ""
             iconName: parent.height >= Kirigami.Units.gridUnit * 15 ? "internet-web-browser" : ""
             text: "Nothing here yet"
-            explanation: "Copy a web address or folder, click here and press Ctrl+V"
+            explanation: "Copy a web address, file or folder, click here and press Ctrl+V"
         }
 
         DropArea {
@@ -635,6 +558,7 @@ PlasmoidItem {
             visible: root.editingId !== ""
 
             property bool folder: false
+            property bool file: false
 
             function submit() {
                 const linkId = root.editingId;
@@ -656,11 +580,12 @@ PlasmoidItem {
             PlasmaComponents.TextField {
                 id: titleField
                 Layout.fillWidth: true
-                placeholderText: editor.folder ? "Leave empty to use the folder name"
+                placeholderText: editor.file ? "Leave empty to use the file name"
+                                 : editor.folder ? "Leave empty to use the folder name"
                                                : "Leave empty to use the page title"
                 onAccepted: editor.submit()
             }
-            PlasmaComponents.Label { text: editor.folder ? "Folder" : "Address" }
+            PlasmaComponents.Label { text: editor.file ? "File" : editor.folder ? "Folder" : "Address" }
             PlasmaComponents.TextField {
                 id: urlField
                 property bool invalid: false
@@ -670,7 +595,8 @@ PlasmoidItem {
             }
             PlasmaComponents.Label {
                 visible: urlField.invalid
-                text: editor.folder ? "Enter an existing folder" : "Enter a valid web address"
+                text: editor.file ? "Enter an existing file"
+                      : editor.folder ? "Enter an existing folder" : "Enter a valid web address"
                 color: Kirigami.Theme.negativeTextColor
             }
             PlasmaComponents.Label {
@@ -704,6 +630,7 @@ PlasmoidItem {
             property int index: -1
             property bool hasCustomIcon: false
             property bool folder: false
+            property bool file: false
 
             PlasmaComponents.MenuItem {
                 text: linkMenu.folder ? "Open Terminal" : "Open"
@@ -711,14 +638,14 @@ PlasmoidItem {
                 onClicked: root.open(linkMenu.index)
             }
             PlasmaComponents.MenuItem {
-                visible: linkMenu.folder
+                visible: linkMenu.folder || linkMenu.file
                 height: visible ? implicitHeight : 0
-                text: "Open in File Manager"
+                text: linkMenu.file ? "Open Containing Folder" : "Open in File Manager"
                 icon.name: "system-file-manager"
-                onClicked: root.openFolder(linkMenu.index)
+                onClicked: root.openInFileManager(linkMenu.index)
             }
             PlasmaComponents.MenuItem {
-                text: linkMenu.folder ? "Copy Path" : "Copy Address"
+                text: linkMenu.folder || linkMenu.file ? "Copy Path" : "Copy Address"
                 icon.name: "edit-copy"
                 onClicked: view.copyAddress(linkMenu.index)
             }
@@ -733,13 +660,13 @@ PlasmoidItem {
                 onClicked: view.chooseIcon(linkMenu.index)
             }
             PlasmaComponents.MenuItem {
-                text: linkMenu.folder ? "Use Default Icon" : "Use Site Icon"
+                text: linkMenu.folder || linkMenu.file ? "Use Default Icon" : "Use Site Icon"
                 icon.name: "edit-reset"
                 enabled: linkMenu.hasCustomIcon
                 onClicked: root.resetIcon(links.get(linkMenu.index).linkId)
             }
             PlasmaComponents.MenuItem {
-                visible: !linkMenu.folder
+                visible: !linkMenu.folder && !linkMenu.file
                 height: visible ? implicitHeight : 0
                 text: "Refresh Icon and Title"
                 icon.name: "view-refresh"
@@ -759,6 +686,12 @@ PlasmoidItem {
                 text: "Paste"
                 icon.name: "edit-paste"
                 onClicked: view.paste()
+            }
+            PlasmaComponents.MenuItem {
+                text: "Group by Type"
+                checkable: true
+                checked: Plasmoid.configuration.groupByType
+                onClicked: Plasmoid.configuration.groupByType = !Plasmoid.configuration.groupByType
             }
             PlasmaComponents.MenuItem {
                 text: "Widget Settings…"
