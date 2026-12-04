@@ -43,6 +43,15 @@ P5Support.DataSource {
     }
 
     // done(error); empty on success.
+    function openWithCommand(url, command, newWindow, done) {
+        run("sh " + script("open-command.sh") + " " + quote(url) + " " + quote(command)
+            + (newWindow ? " 1" : " 0"), code => {
+            done(code === 0 ? "" : code === 4 ? "Command not found: " + command.split(" ")[0]
+                                              : "Could not run the launch command");
+        });
+    }
+
+    // done(error); empty on success.
     function openTerminal(folder, command, done) {
         run("sh " + script("open-terminal.sh") + " " + quote(folder) + " " + quote(command), code => {
             done(code === 0 ? "" : code === 3 ? "That folder no longer exists"

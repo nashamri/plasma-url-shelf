@@ -20,7 +20,7 @@ stdenvNoCC.mkDerivation {
   # The launcher script runs with Plasma's PATH. These are fallbacks for tools
   # missing from it; the system's own versions still come first.
   postPatch = ''
-    for script in contents/code/open-window.sh contents/code/open-folder.sh; do
+    for script in contents/code/open-window.sh contents/code/open-folder.sh contents/code/open-command.sh; do
     sed -i '1a PATH="''${PATH:+$PATH:}${
       lib.makeBinPath [
         coreutils

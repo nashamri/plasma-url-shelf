@@ -96,6 +96,24 @@ systemctl --user restart plasma-plasmashell
 New-window opening works with Firefox, Chromium-based browsers and their common
 variants. Other browsers open links the normal way.
 
+### Launch commands for web links
+
+Right-click a link > **Edit** to open it with a particular browser or profile:
+
+| Command | Effect |
+|---|---|
+| `firefox -P work` | Firefox with the `work` profile |
+| `chromium --profile-directory="Profile 1"` | A Chromium profile |
+| `firefox --private-window` | A private window |
+| `mpv %u` | Another program; `%u` stands for the address |
+
+Without `%u`, the address is added at the end.
+
+**Open in a new window** is on by default. For a launch command, it adds
+`--new-window` when the command names a supported browser and does not already choose
+a window or tab type. Unticked, the command runs as written, and the browser decides
+whether that means a tab. A link you have not changed follows the widget setting.
+
 ### Startup commands
 
 A folder can have a command such as `nix develop` or `npm run dev`. It runs in your

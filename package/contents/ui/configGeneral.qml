@@ -51,7 +51,7 @@ KCM.SimpleKCM {
         QQC2.CheckBox {
             id: newWindowBox
             Kirigami.FormData.label: "Links:"
-            text: "Open in a new browser window"
+            text: "Open web links in a new browser window"
         }
     }
 }

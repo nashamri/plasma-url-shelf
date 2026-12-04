@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import org.kde.iconthemes as KIconThemes
 import org.kde.plasma.core as PlasmaCore
@@ -54,7 +55,8 @@ PlasmoidItem {
                            renamed: !!item.renamed, icon: icon, busy: false,
                            customIcon: item.customIcon || "", customImage: customImage,
                            command: item.command || "",
-                           isFile: !!item.isFile, mime: item.mime || "" });
+                           isFile: !!item.isFile, mime: item.mime || "",
+                           newWindow: item.newWindow || "" });
         }
     }
 
@@ -110,7 +112,7 @@ PlasmoidItem {
             const l = links.get(i);
             items.push({ id: l.linkId, url: l.url, title: l.title, renamed: l.renamed,
                          customIcon: l.customIcon, command: l.command,
-                         isFile: l.isFile, mime: l.mime });
+                         isFile: l.isFile, mime: l.mime, newWindow: l.newWindow });
         }
         Plasmoid.configuration.items = JSON.stringify(items);
     }
@@ -146,7 +148,7 @@ PlasmoidItem {
         links.append({ linkId: linkId, url: address, title: title,
                        renamed: false, icon: "", busy: false,
                        customIcon: "", customImage: "", command: "",
-                       isFile: !!info && info.isFile, mime: info ? info.mime : "" });
+                       isFile: !!info && info.isFile, mime: info ? info.mime : "", newWindow: "" });
         save();
         selectRequested(links.count - 1);
         refresh(linkId);
@@ -191,10 +193,25 @@ PlasmoidItem {
                 if (error)
                     showNotice(error);
             });
-        else if (Plasmoid.configuration.openInNewWindow)
-            launcher.openInNewWindow(url);
         else
-            Qt.openUrlExternally(url);
+            openWebLink(links.get(index));
+    }
+
+    function usesNewWindow(newWindow) {
+        return newWindow === "" ? Plasmoid.configuration.openInNewWindow : newWindow === "yes";
+    }
+
+    function openWebLink(link) {
+        const newWindow = usesNewWindow(link.newWindow);
+        if (link.command)
+            launcher.openWithCommand(link.url, link.command, newWindow, error => {
+                if (error)
+                    showNotice(error);
+            });
+        else if (newWindow)
+            launcher.openInNewWindow(link.url);
+        else
+            Qt.openUrlExternally(link.url);
     }
 
     function fileUrl(path) {
@@ -220,7 +237,7 @@ PlasmoidItem {
         removed = { index: index, linkId: l.linkId, url: l.url, title: l.title,
                     renamed: l.renamed, icon: l.icon,
                     customIcon: l.customIcon, customImage: l.customImage, command: l.command,
-                    isFile: l.isFile, mime: l.mime };
+                    isFile: l.isFile, mime: l.mime, newWindow: l.newWindow };
         links.remove(index);
         save();
         undoTimer.restart();
@@ -236,7 +253,8 @@ PlasmoidItem {
                      { linkId: r.linkId, url: r.url, title: r.title,
                        renamed: r.renamed, icon: r.icon, busy: false,
                        customIcon: r.customIcon, customImage: r.customImage,
-                       command: r.command, isFile: r.isFile, mime: r.mime });
+                       command: r.command, isFile: r.isFile, mime: r.mime,
+                       newWindow: r.newWindow });
         save();
     }
 
@@ -253,7 +271,7 @@ PlasmoidItem {
     }
 
     // done(valid) may be called later, because paths have to be checked.
-    function applyEdit(linkId, title, address, command, done) {
+    function applyEdit(linkId, title, address, command, newWindow, done) {
         const i = indexOfId(linkId);
         if (i === -1) {
             done(true);
@@ -280,8 +298,13 @@ PlasmoidItem {
             return;
         }
         const url = Web.normalizeUrl(address);
-        if (url !== "")
-            storeEdit(linkId, title, url, "", Web.displayHost(url));
+        if (url !== "") {
+            // Remember a choice only if it differs from the widget setting, or one was
+            // already made, so that other links keep following the setting.
+            if (links.get(i).newWindow !== "" || newWindow !== usesNewWindow(""))
+                links.setProperty(i, "newWindow", newWindow ? "yes" : "no");
+            storeEdit(linkId, title, url, command.trim(), Web.displayHost(url));
+        }
         done(url !== "");
     }
 
@@ -379,6 +402,7 @@ PlasmoidItem {
             titleField.text = l.title;
             urlField.text = l.url;
             commandField.text = l.command;
+            newWindowCheck.checked = root.usesNewWindow(l.newWindow);
             editor.file = l.isFile;
             editor.folder = Web.isPath(l.url) && !l.isFile;
             urlField.invalid = false;
@@ -460,6 +484,8 @@ PlasmoidItem {
 
             PlasmaComponents.ScrollView {
                 id: scroll
+                // Only ever scrolls vertically.
+                QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
@@ -562,7 +588,8 @@ PlasmoidItem {
 
             function submit() {
                 const linkId = root.editingId;
-                root.applyEdit(linkId, titleField.text, urlField.text, commandField.text, valid => {
+                root.applyEdit(linkId, titleField.text, urlField.text, commandField.text,
+                               newWindowCheck.checked, valid => {
                     // The editor may have been closed while the folder was checked.
                     if (root.editingId !== linkId)
                         return;
@@ -600,15 +627,21 @@ PlasmoidItem {
                 color: Kirigami.Theme.negativeTextColor
             }
             PlasmaComponents.Label {
-                visible: editor.folder
-                text: "Startup command (optional)"
+                visible: !editor.file
+                text: editor.folder ? "Startup command (optional)" : "Launch command (optional)"
             }
             PlasmaComponents.TextField {
                 id: commandField
                 Layout.fillWidth: true
-                visible: editor.folder
-                placeholderText: "For example: nix develop"
+                visible: !editor.file
+                placeholderText: editor.folder ? "For example: nix develop"
+                                               : "For example: firefox -P work"
                 onAccepted: editor.submit()
+            }
+            PlasmaComponents.CheckBox {
+                id: newWindowCheck
+                visible: !editor.folder && !editor.file
+                text: "Open in a new window"
             }
             RowLayout {
                 Layout.alignment: Qt.AlignRight
