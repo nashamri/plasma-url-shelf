@@ -79,7 +79,8 @@ systemctl --user restart plasma-plasmashell
 | Add a link | Click the widget and press <kbd>Ctrl</kbd>+<kbd>V</kbd>, right-click empty space > **Paste Web Address**, or drag a URL onto it |
 | Add a file | Drag it from your file manager, or copy it (or its path) and paste. It opens with its default application. Right-click for **Open Containing Folder** |
 | Add a folder | Drag it from your file manager, or copy it (or its path) and paste |
-| Open a terminal in a folder | Open its icon. Right-click for **Open in File Manager** (a new window if you use Dolphin) |
+| Open a folder | Opening its icon starts a terminal there. Right-click for **Open Terminal** or **Open in File Manager** (a new window if you use Dolphin) |
+| Open a folder in the file manager by default | Right-click it > **Edit** > **Open in file manager by default** |
 | Set a startup command | Right-click a folder > **Edit** |
 | Open | Single click, or press <kbd>Enter</kbd>. Turn off **Open items with a single click** in **Widget Settings** to follow your system setting instead |
 | Group by type | Right-click empty space > **Group by Type**. Dragging then reorders within a group |

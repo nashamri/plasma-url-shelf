@@ -17,12 +17,13 @@ Item {
     required property string customImage
     required property string command
     required property bool isFile
+    required property bool inFiles
     required property string mime
 
     // Files and folders show an icon from the theme unless the user chose one.
     readonly property bool path: Web.isPath(url)
     readonly property string themeIcon: customIcon || (!path || customImage !== "" ? ""
-        : !isFile ? "folder-script" : mime ? mime.replace("/", "-") : "unknown")
+        : !isFile ? (inFiles ? "folder" : "folder-script") : mime ? mime.replace("/", "-") : "unknown")
 
     property int iconSize: 64
     property bool singleClick: false

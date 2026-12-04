@@ -56,7 +56,7 @@ PlasmoidItem {
                            customIcon: item.customIcon || "", customImage: customImage,
                            command: item.command || "",
                            isFile: !!item.isFile, mime: item.mime || "",
-                           newWindow: item.newWindow || "" });
+                           newWindow: item.newWindow || "", inFiles: !!item.inFiles });
         }
     }
 
@@ -112,7 +112,8 @@ PlasmoidItem {
             const l = links.get(i);
             items.push({ id: l.linkId, url: l.url, title: l.title, renamed: l.renamed,
                          customIcon: l.customIcon, command: l.command,
-                         isFile: l.isFile, mime: l.mime, newWindow: l.newWindow });
+                         isFile: l.isFile, mime: l.mime, newWindow: l.newWindow,
+                         inFiles: l.inFiles });
         }
         Plasmoid.configuration.items = JSON.stringify(items);
     }
@@ -148,7 +149,7 @@ PlasmoidItem {
         links.append({ linkId: linkId, url: address, title: title,
                        renamed: false, icon: "", busy: false,
                        customIcon: "", customImage: "", command: "",
-                       isFile: !!info && info.isFile, mime: info ? info.mime : "", newWindow: "" });
+                       isFile: !!info && info.isFile, mime: info ? info.mime : "", newWindow: "", inFiles: false });
         save();
         selectRequested(links.count - 1);
         refresh(linkId);
@@ -188,13 +189,22 @@ PlasmoidItem {
         const url = links.get(index).url;
         if (links.get(index).isFile)
             Qt.openUrlExternally(fileUrl(url));
-        else if (Web.isPath(url))
-            launcher.openTerminal(url, links.get(index).command, error => {
-                if (error)
-                    showNotice(error);
-            });
-        else
+        else if (!Web.isPath(url))
             openWebLink(links.get(index));
+        else if (links.get(index).inFiles)
+            openInFileManager(index);
+        else
+            openTerminal(index);
+    }
+
+    function openTerminal(index) {
+        if (index < 0 || index >= links.count)
+            return;
+        const link = links.get(index);
+        launcher.openTerminal(link.url, link.command, error => {
+            if (error)
+                showNotice(error);
+        });
     }
 
     function usesNewWindow(newWindow) {
@@ -237,7 +247,7 @@ PlasmoidItem {
         removed = { index: index, linkId: l.linkId, url: l.url, title: l.title,
                     renamed: l.renamed, icon: l.icon,
                     customIcon: l.customIcon, customImage: l.customImage, command: l.command,
-                    isFile: l.isFile, mime: l.mime, newWindow: l.newWindow };
+                    isFile: l.isFile, mime: l.mime, newWindow: l.newWindow, inFiles: l.inFiles };
         links.remove(index);
         save();
         undoTimer.restart();
@@ -254,7 +264,7 @@ PlasmoidItem {
                        renamed: r.renamed, icon: r.icon, busy: false,
                        customIcon: r.customIcon, customImage: r.customImage,
                        command: r.command, isFile: r.isFile, mime: r.mime,
-                       newWindow: r.newWindow });
+                       newWindow: r.newWindow, inFiles: r.inFiles });
         save();
     }
 
@@ -271,7 +281,7 @@ PlasmoidItem {
     }
 
     // done(valid) may be called later, because paths have to be checked.
-    function applyEdit(linkId, title, address, command, newWindow, done) {
+    function applyEdit(linkId, title, address, command, newWindow, inFiles, done) {
         const i = indexOfId(linkId);
         if (i === -1) {
             done(true);
@@ -290,6 +300,7 @@ PlasmoidItem {
                 const j = indexOfId(linkId);
                 if (valid && j !== -1) {
                     links.setProperty(j, "mime", info.mime);
+                    links.setProperty(j, "inFiles", !wantFile && inFiles);
                     storeEdit(linkId, title, info.path, wantFile ? "" : command.trim(),
                               Web.baseName(info.path));
                 }
@@ -403,6 +414,7 @@ PlasmoidItem {
             urlField.text = l.url;
             commandField.text = l.command;
             newWindowCheck.checked = root.usesNewWindow(l.newWindow);
+            inFilesCheck.checked = l.inFiles;
             editor.file = l.isFile;
             editor.folder = Web.isPath(l.url) && !l.isFile;
             urlField.invalid = false;
@@ -589,7 +601,7 @@ PlasmoidItem {
             function submit() {
                 const linkId = root.editingId;
                 root.applyEdit(linkId, titleField.text, urlField.text, commandField.text,
-                               newWindowCheck.checked, valid => {
+                               newWindowCheck.checked, inFilesCheck.checked, valid => {
                     // The editor may have been closed while the folder was checked.
                     if (root.editingId !== linkId)
                         return;
@@ -643,6 +655,11 @@ PlasmoidItem {
                 visible: !editor.folder && !editor.file
                 text: "Open in a new window"
             }
+            PlasmaComponents.CheckBox {
+                id: inFilesCheck
+                visible: editor.folder
+                text: "Open in file manager by default"
+            }
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 PlasmaComponents.Button {
@@ -666,9 +683,18 @@ PlasmoidItem {
             property bool file: false
 
             PlasmaComponents.MenuItem {
-                text: linkMenu.folder ? "Open Terminal" : "Open"
-                icon.name: linkMenu.folder ? "utilities-terminal" : "document-open"
+                visible: !linkMenu.folder
+                height: visible ? implicitHeight : 0
+                text: "Open"
+                icon.name: "document-open"
                 onClicked: root.open(linkMenu.index)
+            }
+            PlasmaComponents.MenuItem {
+                visible: linkMenu.folder
+                height: visible ? implicitHeight : 0
+                text: "Open Terminal"
+                icon.name: "utilities-terminal"
+                onClicked: root.openTerminal(linkMenu.index)
             }
             PlasmaComponents.MenuItem {
                 visible: linkMenu.folder || linkMenu.file
