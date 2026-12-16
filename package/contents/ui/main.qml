@@ -138,13 +138,7 @@ PlasmoidItem {
 
     // address is a web address or a path; info describes a path (see checkPath).
     function addItem(address, title, info) {
-        for (let i = 0; i < links.count; ++i) {
-            if (links.get(i).url === address) {
-                showNotice("That is already here");
-                selectRequested(i);
-                return;
-            }
-        }
+        // The same address may be added again, for example to open one folder both ways.
         const linkId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
         links.append({ linkId: linkId, url: address, title: title,
                        renamed: false, icon: "", busy: false,
